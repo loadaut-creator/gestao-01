@@ -7,6 +7,7 @@ export type Sector = (typeof SECTORS)[number];
 export type EmployeeStatus = "ativo" | "inativo";
 
 export type EmployeeInput = {
+  biAliases?: string[];
   name: string;
   registration: string;
   role: EmployeeRole;

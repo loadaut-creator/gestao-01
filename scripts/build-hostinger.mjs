@@ -14,16 +14,14 @@ const result = spawnSync(process.execPath, [
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
 
-// Ship the API with the static export in Pages advanced mode. This also works
-// when the dashboard does not automatically discover the root functions folder.
+// Bundle the API for Pages advanced mode with Vite. Wrangler's esbuild resolver
+// cannot traverse this Windows checkout path, while Vite handles it correctly.
 const apiBuild = spawnSync(process.execPath, [
-  fileURLToPath(new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url)),
-  "pages", "functions", "build", "functions", "--outdir", "out/_worker.js",
-  "--compatibility-date", "2026-05-15", "--minify",
+  fileURLToPath(new URL("./build-pages-worker.mjs", import.meta.url)),
 ], {
   cwd: fileURLToPath(new URL("../", import.meta.url)),
   stdio: "inherit",
-  env: { ...process.env, WRANGLER_SEND_METRICS: "false", WRANGLER_LOG_PATH: ".sites-runtime/wrangler/logs" },
+  env: process.env,
 });
 if (apiBuild.error) throw apiBuild.error;
 process.exit(apiBuild.status ?? 1);

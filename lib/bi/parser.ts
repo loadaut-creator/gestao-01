@@ -1,5 +1,5 @@
 import { unzipSync, strFromU8 } from "fflate";
-import { excelNumericText } from "./numbers";
+import { excelStyledNumericText } from "./numbers";
 
 export type ParsedTable = { columns: string[]; rows: string[][]; sheetName?: string };
 const MAX_FILE_BYTES = 15 * 1024 * 1024;
@@ -57,7 +57,7 @@ function columnIndex(ref: string) {
 function parseXlsx(buffer: ArrayBuffer): { matrix: string[][]; sheetName?: string } {
   let expandedBytes = 0;
   const zip = unzipSync(new Uint8Array(buffer), { filter: (entry) => {
-    const needed = entry.name === "xl/workbook.xml" || entry.name === "xl/_rels/workbook.xml.rels" || entry.name === "xl/sharedStrings.xml" || /^xl\/worksheets\/[^/]+\.xml$/.test(entry.name);
+    const needed = entry.name === "xl/workbook.xml" || entry.name === "xl/_rels/workbook.xml.rels" || entry.name === "xl/sharedStrings.xml" || entry.name === "xl/styles.xml" || /^xl\/worksheets\/[^/]+\.xml$/.test(entry.name);
     if (!needed) return false;
     expandedBytes += entry.originalSize;
     if (expandedBytes > 60 * 1024 * 1024) throw new Error("A planilha é grande demais para leitura neste navegador.");
@@ -85,6 +85,11 @@ function parseXlsx(buffer: ArrayBuffer): { matrix: string[][]; sheetName?: strin
   if (!sheetBytes) throw new Error("Não foi possível ler a primeira aba da planilha.");
   const sharedXml = zip["xl/sharedStrings.xml"] ? parseXml(zip["xl/sharedStrings.xml"]) : null;
   const shared = sharedXml ? Array.from(sharedXml.getElementsByTagName("*")).filter((node) => node.localName === "si").map((node) => childText(node, "t")) : [];
+  const styles = zip["xl/styles.xml"] ? parseXml(zip["xl/styles.xml"]) : null;
+  const formats = new Map<number,string>([[9,"0%"],[10,"0.00%"]]);
+  if (styles) for (const node of Array.from(styles.getElementsByTagName("*")).filter(node => node.localName === "numFmt")) formats.set(Number(node.getAttribute("numFmtId")),node.getAttribute("formatCode") || "");
+  const cellStyles = styles ? Array.from(styles.getElementsByTagName("*")).find(node => node.localName === "cellXfs") : undefined;
+  const styleFormats = cellStyles ? Array.from(cellStyles.children).filter(node => node.localName === "xf").map(node => formats.get(Number(node.getAttribute("numFmtId"))) || "") : [];
   const sheet = parseXml(sheetBytes);
   const rows = Array.from(sheet.getElementsByTagName("*")).filter((node) => node.localName === "row");
   if (rows.length > MAX_ROWS + 1) throw new Error("O arquivo excede o limite de 20.000 linhas.");
@@ -98,7 +103,7 @@ function parseXlsx(buffer: ArrayBuffer): { matrix: string[][]; sheetName?: strin
       if (index < 0 || index > 250) continue;
       const type = cell.getAttribute("t");
       const value = type === "inlineStr" ? childText(cell, "t") : childText(cell, "v");
-      cells[index] = type === "s" ? shared[Number(value)] ?? "" : !type || type === "n" ? excelNumericText(value) : value;
+      cells[index] = type === "s" ? shared[Number(value)] ?? "" : !type || type === "n" ? excelStyledNumericText(value,styleFormats[Number(cell.getAttribute("s") || 0)] || "") : value;
     }
     return Array.from({ length: cells.length }, (_, index) => cells[index] ?? "");
   }).filter((row) => row.some((value) => value.trim()));

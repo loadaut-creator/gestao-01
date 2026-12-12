@@ -3,30 +3,43 @@ import type { SalesEntry } from "@/lib/sales/dashboard";
 export const GOAL_SECTORS = ["Balcão", "Perfumaria", "Caixa"] as const;
 export const GOAL_METRICS = [
   { key: "sale", label: "Totais", unit: "money" },
-  { key: "clients", label: "Clientes", unit: "number" },
-  { key: "genSim", label: "Gen/Sim", unit: "money" },
   { key: "mp", label: "MP", unit: "money" },
   { key: "ticket", label: "Ticket médio", unit: "money" },
+  { key: "genSim", label: "Gen/Sim", unit: "money" },
+  { key: "clients", label: "Clientes", unit: "number" },
+  { key: "clientPremium", label: "Cliente premium", unit: "percent" },
 ] as const;
 export type GoalMetric = typeof GOAL_METRICS[number]["key"];
 export type GoalSector = typeof GOAL_SECTORS[number];
 export type MonthlyGoal = { month: string; sector: GoalSector; metric: GoalMetric; target: number; days?:number };
 
+export function sectorGoalMetrics(sector:GoalSector) {
+  return GOAL_METRICS.filter(({key})=>(sector!=="Caixa"||["sale","mp","ticket","clients","clientPremium"].includes(key))&&(sector!=="Perfumaria"||key!=="genSim"));
+}
+export function orderedSectorGoals(goals:MonthlyGoal[],month:string,sector:GoalSector) {
+  return sectorGoalMetrics(sector).flatMap(({key})=>goals.filter(goal=>goal.month===month&&goal.sector===sector&&goal.metric===key));
+}
+
 export function validGoal(goal: MonthlyGoal) {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(goal.month) && GOAL_SECTORS.includes(goal.sector) &&
     GOAL_METRICS.some((item) => item.key === goal.metric) && Number.isFinite(goal.target) && (goal.metric === "sale" ? goal.target >= 0 : goal.target > 0) &&
-    (goal.metric !== "clients" || Number.isInteger(goal.target)) && (goal.days===undefined||(Number.isInteger(goal.days)&&goal.days>=1&&goal.days<=31));
+    (goal.metric !== "clients" || Number.isInteger(goal.target)) && (goal.metric!=="clientPremium"||goal.target<=100) && (goal.days===undefined||(Number.isInteger(goal.days)&&goal.days>=1&&goal.days<=31));
 }
 
-export function goalActual(entries: SalesEntry[], metric: GoalMetric): number | null {
-  if (!entries.length) return null;
+export function goalMeasurement(entries: SalesEntry[], metric: GoalMetric) {
+  const measured = metric === 'clientPremium' ? [] : entries.filter(entry => metric === 'sale' || entry.row[metric === 'ticket' ? 'clients' : metric] != null);
+  const missing = entries.length - measured.length;
+  // Coupon percentages have no reliable sector denominator in this export.
+  // Compare each person's percentage directly in the daily performance table.
+  if (!measured.length) return {actual:null,missing};
   if (metric === "ticket") {
-    if (entries.some((entry) => entry.row.clients === null)) return null;
-    const clients = entries.reduce((sum, entry) => sum + (entry.row.clients ?? 0), 0);
-    return clients > 0 ? entries.reduce((sum, entry) => sum + entry.sale, 0) / clients : null;
+    const clients = measured.reduce((sum, entry) => sum + entry.row.clients!, 0);
+    return {actual:clients > 0 ? measured.reduce((sum, entry) => sum + entry.sale, 0) / clients : null,missing};
   }
-  if (metric !== "sale" && entries.some((entry) => entry.row[metric] === null)) return null;
-  return entries.reduce((sum, entry) => sum + (metric === "sale" ? entry.sale : entry.row[metric] ?? 0), 0);
+  return {actual:measured.reduce((sum, entry) => sum + (metric === "sale" ? entry.sale : entry.row[metric] ?? 0), 0),missing};
+}
+export function goalActual(entries: SalesEntry[], metric: GoalMetric): number | null {
+  return goalMeasurement(entries,metric).actual;
 }
 
 export function goalProgress(actual: number | null, target: number) {

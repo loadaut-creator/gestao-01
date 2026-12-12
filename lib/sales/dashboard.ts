@@ -1,5 +1,7 @@
 import { importBounds, findEmployeeForSeller, type ImportRecord, type NormalizedRow } from "@/lib/bi/model";
 import { isSalesRole, type Employee } from "@/lib/team/model";
+import {assignableSeller,type OtherSeller} from './others';
+import {normalizeIdentifier} from '../bi/model';
 
 export const SALES_SECTORS = ["Balcão", "Perfumaria", "Caixa"] as const;
 export type SalesSector = (typeof SALES_SECTORS)[number] | "Outros";
@@ -13,6 +15,15 @@ export type SalesEntry = {
 export type SalesFilter = { sector: SalesSector | "Todos"; employeeId: string };
 
 export function monthOf(record: ImportRecord) { return record.reference.slice(0, 7); }
+
+export function businessDate(now = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-CA", {timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+  return ["year","month","day"].map(key=>parts.find(part=>part.type===key)!.value).join("-");
+}
+
+export function latestImportForDay(imports: ImportRecord[], date: string) {
+  return latestDailyImports(imports, date.slice(0,7)).find(item=>item.reference===date) ?? null;
+}
 
 export function latestDailyImports(imports: ImportRecord[], month?: string) {
   const seen = new Set<string>();
@@ -41,15 +52,17 @@ export function monthImports(imports: ImportRecord[], month: string) {
 
 export function classifyRows(records: Pick<ImportRecord, "records">[], employees: Employee[]): SalesEntry[] {
   return records.flatMap((record) => record.records.map((row) => {
-    const employee = findEmployeeForSeller(row.seller, employees);
+    const employee = row.sellerUnidentified ? undefined : findEmployeeForSeller(row.seller, employees);
     const eligible = employee?.status === "ativo" && isSalesRole(employee.role);
     const sector: SalesSector = eligible ? employee.role === "Balconista" ? "Balcão" : employee.role === "Perfumista" ? "Perfumaria" : "Caixa" : "Outros";
     return { row, sale: row.sale, sector, employeeId: eligible ? employee.id : null, employeeName: eligible ? employee.name : null };
   }));
 }
 
-export function validSalesEntries(records: Pick<ImportRecord, "records">[], employees: Employee[]): SalesEntry[] {
-  return classifyRows(records, employees).filter(entry => entry.employeeId !== null && entry.sale > 0);
+export function validSalesEntries(records: Pick<ImportRecord, "records">[], employees: Employee[], others:OtherSeller[]=[]): SalesEntry[] {
+  const chosen=new Set(others.map(item=>normalizeIdentifier(item.name)));
+  return classifyRows(records, employees).filter(entry => entry.employeeId !== null ? entry.sale > 0 :
+    !entry.row.sellerUnidentified && assignableSeller(entry.row.seller) && chosen.has(normalizeIdentifier(entry.row.seller)));
 }
 
 export function applySalesFilter(entries: SalesEntry[], filter: SalesFilter) {

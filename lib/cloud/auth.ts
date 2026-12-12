@@ -1,4 +1,4 @@
-export type CloudEnv = { DB:D1Database; ACCESS_TEAM_DOMAIN:string; ACCESS_AUD:string; ADMIN_EMAIL:string; STORE_ID?:string; CLOUD_ENABLED?:string; SITE_LOGIN_ENABLED?:string; ADMIN_USERNAME?:string; ADMIN_PASSWORD_HASH?:string; EMPLOYEE_PASSWORD_HASH?:string };
+export type CloudEnv = { DB:D1Database; ACCESS_TEAM_DOMAIN:string; ACCESS_AUD:string; ADMIN_EMAIL:string; STORE_ID?:string; CLOUD_ENABLED?:string; SITE_LOGIN_ENABLED?:string; ADMIN_USERNAME?:string; ADMIN_PASSWORD_HASH?:string; EMPLOYEE_PASSWORD_HASH?:string; POWERBI_BRIDGE_ENABLED?:string; POWERBI_IMPORT_TOKEN_SHA256?:string; POWERBI_IMPORT_HOST?:string; POWERBI_IMPORT_BACKFILL_DATE?:string; POWERBI_IMPORT_BACKFILL_UNTIL?:string; POWERBI_CAMPAIGNS_ENABLED?:string; POWERBI_CAMPAIGN_DISPATCH_TOKEN?:string; POWERBI_CREDENTIALS_KEY?:string; POWERBI_EXPECTED_ACCOUNT_LABEL?:string; POWERBI_SCHEDULER_TOKEN_SHA256?:string };
 let keys: {host:string;expires:number;keys:(JsonWebKey & {kid?:string})[]} | undefined;
 const decode=(part:string)=>Uint8Array.from(atob(part.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
 export async function authenticate(request:Request,env:CloudEnv) {

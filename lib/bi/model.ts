@@ -20,6 +20,7 @@ export type ImportSettings = { periodKind: PeriodKind; reference: string; endDat
 export type NormalizedRow = {
   sourceRow: number;
   seller: string;
+  sellerUnidentified?: boolean;
   sale: number;
   saleWasBlank: boolean;
   clients: number | null;
@@ -38,6 +39,7 @@ export type ImportRecord = {
   fileName: string;
   fileType: "csv" | "xlsx";
   sheetName?: string;
+  powerBiUrl?: string;
   periodKind: PeriodKind;
   reference: string;
   endDate?: string;
@@ -67,10 +69,10 @@ export function suggestMapping(columns: string[]): Mapping {
     clients: ["clientes", "cliente"],
     ticket: ["ticket medio"],
     genSim: ["gen/sim", "gem/sim"],
-    mp: ["mp"],
+    mp: ["mp", "venda mp"],
     date: ["data da venda", "data venda", "data"],
     sector: ["setor"],
-    clientPremium: ["cliente premium", "% cliente premium"],
+    clientPremium: ["cliente premium", "% cliente premium", "% cupons identificados"],
   };
   return Object.fromEntries(FIELDS.map(({ key }) => [key, columns.find((column) => names[key]?.includes(normal(column))) ?? ""])) as Mapping;
 }
@@ -144,7 +146,7 @@ export function importBounds(record: ImportSettings): [string, string] {
 }
 
 export function validateRows(table: ParsedTable, mapping: Mapping, excluded: Set<number>, linkedIds: Set<string>): RowCheck[] {
-  const indexes = Object.fromEntries(FIELDS.map(({ key }) => [key, table.columns.indexOf(mapping[key])])) as Record<Field, number>;
+  const indexes = Object.fromEntries(FIELDS.map(({ key }) => [key, table.columns.indexOf(mapping[key] || "")])) as Record<Field, number>;
   const cell = (row: string[], key: Field) => indexes[key] < 0 ? "" : row[indexes[key]] ?? "";
   return table.rows.map((row, index) => {
     const sourceRow = index + 2;
@@ -167,7 +169,8 @@ export function validateRows(table: ParsedTable, mapping: Mapping, excluded: Set
     const ticket = numeric("ticket", "Ticket médio");
     const genSim = numeric("genSim", "Gen/Sim");
     const mp = numeric("mp", "MP");
-    const clientPremium = numeric("clientPremium", "Cliente premium");
+    let clientPremium = numeric("clientPremium", "Cliente premium");
+    if (clientPremium !== null && normal(mapping.clientPremium) === "% cupons identificados" && !cell(row,"clientPremium").trim().endsWith("%")) clientPremium *= 100;
     if (clientPremium !== null && Number.isFinite(clientPremium) && (clientPremium < 0 || clientPremium > 100)) errors.push("Cliente premium deve estar entre 0% e 100%.");
     const date = parseDate(cell(row, "date"));
     if (date === "invalid") errors.push("Data inválida.");
@@ -181,15 +184,6 @@ export function validateRows(table: ParsedTable, mapping: Mapping, excluded: Set
 }
 
 export function normalizeIdentifier(value: string) { return normal(value); }
-
-export function summarySourceRows(table: ParsedTable, sellerColumn: string): number[] {
-  const index = table.columns.indexOf(sellerColumn);
-  if (index < 0) return [];
-  return table.rows.flatMap((row, position) => {
-    const seller = normal(row[index] ?? "");
-    return seller === "total" || seller === "total geral" || seller.startsWith("filtros aplicados:") ? [position + 2] : [];
-  });
-}
 
 function nameTokens(value: string) {
   return normal(value).replace(/[^a-z0-9]+/g, " ").split(/\s+/).filter((part) => part && !["da", "de", "do", "das", "dos"].includes(part));
@@ -223,7 +217,7 @@ function samePersonName(seller: string[], employee: string[]) {
 export function findEmployeeForSeller(seller: string, employees: Employee[]): Employee | null {
   const key = normalizeIdentifier(seller);
   if (!key) return null;
-  const exact = employees.filter((employee) => [employee.biIdentifier, employee.registration, employee.name].some((value) => value && normalizeIdentifier(value) === key));
+  const exact = employees.filter((employee) => [employee.biIdentifier, employee.registration, employee.name,...(employee.biAliases||[])].some((value) => value && normalizeIdentifier(value) === key));
   if (exact.length) return exact.length === 1 ? exact[0] : null;
   const parts = nameTokens(seller);
   const candidates = employees.filter((employee) => [employee.biIdentifier, employee.name].some((value) => value && samePersonName(parts, nameTokens(value))));

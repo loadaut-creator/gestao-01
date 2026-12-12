@@ -8,6 +8,9 @@ import { useEffect, useState } from "react";
 import { cloud } from "@/lib/cloud/client";
 import { subscribeToImports } from "@/lib/bi/repository";
 import { importPeriodLabel, type ImportRecord } from "@/lib/bi/model";
+import {importPeriodKey,latestPeriodImports,selectedPeriodImport} from '@/lib/bi/periods';
+import { SalesRows } from '../sales/sales-rows';
+import { BarChart3, Gift, Target } from 'lucide-react';
 
 const money=(value:number)=>value.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 
@@ -20,28 +23,28 @@ export function EmployeeDashboard({page="inicio"}:{page?:string}) {
   if(campaignView)return;
   return subscribeToImports(setImports,()=>setError("Não foi possível carregar suas vendas. Atualize para tentar novamente."));
  },[campaignView]);
- const record=imports?.find(item=>item.id===selected)||imports?.[0];
+ const periods=latestPeriodImports(imports??[]);
+ const record=selectedPeriodImport(periods,selected);
 
  return <div className="employee-workspace">
   <header className="employee-topbar"><div className="login-brand"><Image src="/icon-diana.jpg" width={36} height={36} alt=""/><span>Visão 308</span></div><ProfileMenu/></header>
   <main className="employee-content">
-   <div className="intro"><div><h1>Olá, <span>{cloud.session.name?.split(" ")[0]}.</span></h1></div></div>
+   <div className="intro employee-intro"><div><h1>Olá, <span>{cloud.session.name?.split(" ")[0]}.</span></h1></div>{!campaignView&&<a href="#minha-meta" className="employee-goal-shortcut"><Target size={17} aria-hidden="true"/>Minha meta</a>}</div>
    <nav className="employee-section-nav" aria-label="Meu painel">
-    <Link href="/" className={`button ${campaignView?"button-neutral":"button-primary"}`} aria-current={!campaignView?"page":undefined}>Minhas vendas</Link>
-    <Link href="/campanhas/" className={`button ${campaignView?"button-primary":"button-neutral"}`} aria-current={campaignView?"page":undefined}>Campanhas</Link>
+    <Link href="/" className="employee-section-link" aria-current={!campaignView?"page":undefined}><BarChart3 size={21} aria-hidden="true"/><span>Minhas vendas</span></Link>
+    <Link href="/campanhas/" className="employee-section-link" aria-current={campaignView?"page":undefined}><Gift size={21} aria-hidden="true"/><span>Campanhas</span></Link>
    </nav>
-   {campaignView?<CampaignsPage employeeMode/>:<><section className="panel">
+   {campaignView?<CampaignsPage employeeMode/>:<><section className="panel employee-sales-panel">
     <div className="goals-toolbar"><div><h2>Minhas vendas</h2><p>Somente os seus resultados nos períodos importados.</p></div>
-     {!!imports?.length&&<label className="form-field"><span>Período importado</span><select className="form-control" value={record?.id||""} onChange={event=>setSelected(event.target.value)}>{imports.map(item=><option value={item.id} key={item.id}>{item.periodKind==="day"?"Dia":"Período"} · {importPeriodLabel(item)}</option>)}</select></label>}
+     {!!periods.length&&<label className="form-field"><span>Consultar período</span><select className="form-control" value={record?importPeriodKey(record):""} onChange={event=>setSelected(event.target.value)}>{periods.map(item=><option value={importPeriodKey(item)} key={importPeriodKey(item)}>{item.periodKind==="day"?"Dia":"Período"} · {importPeriodLabel(item)}</option>)}</select></label>}
     </div>
     {error?<p role="alert">{error}</p>:imports===null?<p role="status">Carregando suas vendas…</p>:!record?<p>Nenhuma venda vinculada à sua matrícula nos arquivos importados.</p>:<>
      <div className="employee-total"><span>Total do período selecionado</span><strong>{money(record.totalSale)}</strong></div>
-     <div className="table-scroll" role="region" aria-label="Minhas vendas importadas" tabIndex={0}><table className="bi-history-table">
-      <thead><tr><th>Vendedor</th><th>Totais</th><th>Clientes</th><th>Ticket médio</th><th>Gen/Sim</th><th>MP</th></tr></thead>
-      <tbody>{record.records.map(row=><tr key={row.sourceRow}><td>{row.seller}</td><td>{money(row.sale)}</td><td>{row.clients??"—"}</td><td>{row.ticket===null?"—":money(row.ticket)}</td><td>{row.genSim===null?"—":money(row.genSim)}</td><td>{row.mp===null?"—":money(row.mp)}</td></tr>)}</tbody>
-     </table></div>
+     <p className="form-help employee-period-note">Cada dia mostra a última parcial salva. As atualizações do mesmo dia não são somadas.</p>
+     <p className="employee-sales-date">{importPeriodLabel(record)} · Última atualização às <time dateTime={record.importedAt}>{new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit'}).format(new Date(record.importedAt))}</time> · Brasília</p>
+     <SalesRows rows={record.records} label="Minhas vendas importadas"/>
     </>}
-   </section><EmployeeDailyGoal imports={imports}/></>}
+   </section><EmployeeDailyGoal imports={imports===null?null:periods}/></>}
   </main>
  </div>;
 }
