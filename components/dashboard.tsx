@@ -34,7 +34,7 @@ const navigation = [
   { key: "vendas", label: "Vendas", icon: BarChart3 },
   { key: "metas", label: "Metas", icon: Target },
   { key: "campanhas", label: "Campanhas", icon: Gift },
-  { key: "rankings", label: "Rankings", icon: Award },
+  { key: "rankings", label: "Integração", icon: Award },
   { key: "equipe", label: "Equipe", icon: Users },
   { key: "importacao-bi", label: "Importação BI", icon: UploadCloud },
   { key: "relatorios", label: "Relatórios", icon: FileBarChart2 },
@@ -58,11 +58,7 @@ const details: Record<Page, { title: string; description: string; icon: typeof L
     { title: "Regras e critérios", text: "Espaço para acompanhar objetivos, participantes e prêmios.", icon: ClipboardList },
     { title: "Resultados", text: "Leitura visual do andamento das campanhas.", icon: Activity },
   ] },
-  rankings: { title: "Rankings", description: "Acompanhe os rankings das campanhas ativas por linha e setor.", icon: Award, cards: [
-    { title: "Ranking geral", text: "Classificação da equipe conforme o período selecionado.", icon: Award },
-    { title: "Por cargo e setor", text: "Visões específicas para comparar grupos equivalentes.", icon: Users },
-    { title: "Campanhas e Dia D", text: "Classificações ligadas às dinâmicas comerciais.", icon: Flag },
-  ] },
+  rankings: { title: "Integração", description: "Compare as vendas de cada colaborador com suas metas diárias e acumuladas.", icon: Award, cards: [] },
   equipe: { title: "Equipe", description: "Acompanhe a estrutura de pessoas da loja.", icon: Users, cards: [
     { title: "Funcionários", text: "Lista de colaboradores e informações principais.", icon: Users },
     { title: "Cargos e setores", text: "Organização da equipe por função e área.", icon: ClipboardList },
@@ -142,7 +138,7 @@ function HomeContent() {
         <div className="imported-sales-total"><span>{roleFilter === "Todos" ? (otherRows.length ? "Total dos vendedores + Outros" : "Total dos vendedores") : `Total — ${roleFilter}`}</span><strong>{money(filteredTotal)}</strong></div>
       </section>
     </> : <section className="panel imported-sales-empty"><h2>Vendas de hoje</h2><p>Aguardando a primeira coleta deste dia. Os dias anteriores estão salvos em Vendas.</p><Link href="/vendas/" className="button button-primary">Ver histórico de vendas</Link></section>}
-    <section className="panel activity-panel home-activity"><div className="panel-heading"><div><span className="panel-kicker">EM FOCO</span><h2>Operação comercial</h2></div></div><div className="focus-items"><div className="focus-row"><div className="focus-icon"><Gift size={18}/></div><div><strong>Campanhas ativas</strong><CampaignHomeSummary/></div><Link href="/campanhas" aria-label="Ver campanhas" className="home-focus-link"><ArrowRight size={18}/></Link></div><div className="focus-row"><div className="focus-icon"><Award size={18}/></div><div><strong>Ranking resumido</strong><span>Visão rápida da equipe</span></div><Link href="/rankings" aria-label="Ver rankings" className="home-focus-link"><ArrowRight size={18}/></Link></div></div></section>
+    <section className="panel activity-panel home-activity"><div className="panel-heading"><div><span className="panel-kicker">EM FOCO</span><h2>Operação comercial</h2></div></div><div className="focus-items"><div className="focus-row"><div className="focus-icon"><Gift size={18}/></div><div><strong>Campanhas ativas</strong><CampaignHomeSummary/></div><Link href="/campanhas" aria-label="Ver campanhas" className="home-focus-link"><ArrowRight size={18}/></Link></div><div className="focus-row"><div className="focus-icon"><Award size={18}/></div><div><strong>Integração</strong><span>Vendas e metas por colaborador</span></div><Link href="/rankings" aria-label="Ver integração" className="home-focus-link"><ArrowRight size={18}/></Link></div></div></section>
     {latestImport && !importError && <p className="data-note">O total considera as vendas acima de zero dos funcionários ativos e os valores dos nomes selecionados em Outros. Outros aparece após os vendedores e não entra nas metas dos setores. O filtro altera apenas o subtotal da tabela.</p>}
   </>;
 }
@@ -153,7 +149,7 @@ function SectionContent({ page }: { page: Page }) {
     <div className="section-card-grid">{[
       {title:'Vendas e evolução',text:'Consulte as vendas de cada dia, o acumulado do mês e os resultados por setor.',url:'/vendas/',action:'Consultar vendas',icon:BarChart3},
       {title:'Entrega das metas',text:'Acompanhe as metas diárias, o histórico e o desempenho dos colaboradores.',url:'/metas/',action:'Acompanhar metas',icon:Target},
-      {title:'Rankings das campanhas',text:'Veja a classificação e as vendas das campanhas ativas, organizadas por linha e setor.',url:'/rankings/',action:'Ver rankings',icon:Award},
+      {title:'Integração',text:'Compare as vendas de cada colaborador com as metas diárias e acumuladas.',url:'/rankings/',action:'Ver integração',icon:Award},
     ].map(({title,text,url,action,icon:Icon})=><Link href={url} className="feature-card report-link" key={url}><div className="feature-icon"><Icon size={22}/></div><h3>{title}</h3><p>{text}</p><span className="report-link-action">{action}<ArrowRight size={18} aria-hidden="true"/></span></Link>)}</div>
   </div>;
   const item = details[page]; const Icon = item.icon;
@@ -190,3 +186,4 @@ function DashboardContent({ page }: { page: Page }) {
   if(cloud.session.role==="employee")return <EmployeeDashboard page={page}/>;
   return <div className="app-shell"><aside id="main-sidebar" ref={sidebar} className={`sidebar ${menuOpen ? "open" : ""}`} aria-label="Navegação principal"><button className="mobile-close icon-button" onClick={() => setMenuOpen(false)} aria-label="Fechar menu"><X size={22}/></button><Sidebar page={page} close={() => setMenuOpen(false)}/></aside>{menuOpen && <button className="menu-overlay" onClick={() => setMenuOpen(false)} aria-label="Fechar menu" tabIndex={-1}/>}<div className="workspace" inert={menuOpen}><Header openMenu={() => setMenuOpen(true)} menuOpen={menuOpen}/><main className="content"><Intro page={page}/>{page === "inicio" ? <HomeContent/> : page === "vendas" ? <SalesDashboard/> : page === "rankings" ? <RankingsPage/> : page === "campanhas" ? <CampaignsPage/> : page === "metas" ? <GoalsPage/> : page === "equipe" ? <TeamPage/> : page === "importacao-bi" ? <ImportPage/> : page === "configuracoes" ? <CloudSettings/> : <SectionContent page={page}/>}</main></div></div>;
 }
+

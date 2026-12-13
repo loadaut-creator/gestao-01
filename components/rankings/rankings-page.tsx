@@ -1,45 +1,55 @@
 "use client";
-import {useEffect,useMemo,useState} from "react";
-import {Award,ChevronLeft,ChevronRight,Search} from "lucide-react";
-import {campaignRanking,formatCampaignValue,normalizeSearch,sectorCampaigns,type Campaign} from "@/lib/campaigns/model";
-import {groupActiveRankings} from "@/lib/campaigns/rankings";
-import {loadCampaigns,subscribeToCampaigns} from "@/lib/campaigns/repository";
-import {cloud,isCloud,refreshCloud} from "@/lib/cloud/client";
+import {useEffect,useMemo,useState} from 'react';
+import {Search} from 'lucide-react';
+import {subscribeToImports} from '@/lib/bi/repository';
+import type {ImportRecord} from '@/lib/bi/model';
+import {loadEmployees,subscribeToEmployeeChanges} from '@/lib/team/repository';
+import type {Employee} from '@/lib/team/model';
+import {loadDailySectorGoals,subscribeToGoals} from '@/lib/goals/repository';
+import type {MonthlyGoal} from '@/lib/goals/model';
+import {loadDailyGoals,subscribeToDailyGoals} from '@/lib/goals/daily-repository';
+import type {DailyGoal} from '@/lib/goals/daily';
+import {calendarDays} from '@/lib/goals/daily';
+import {businessDate,monthKeys} from '@/lib/sales/dashboard';
+import {integrationPerformance} from '@/lib/integration/performance';
 
-function RankingPanel({campaign}:{campaign:Campaign}) {
- const [search,setSearch]=useState(""),[page,setPage]=useState(0);
- const ranking=useMemo(()=>campaignRanking(campaign),[campaign]);
- const filtered=useMemo(()=>ranking.filter(row=>normalizeSearch(row.seller).includes(normalizeSearch(search))),[ranking,search]);
- const pages=Math.max(1,Math.ceil(filtered.length/20)),current=Math.min(page,pages-1);
- const title=campaign.sector==="Todos"?"Todos os setores":campaign.sector;
- return <article className="rank-sector-panel" aria-label={`${campaign.name} — ${title}`}>
-  <header className="rank-sector-heading"><div><h3>{title}</h3><p>{campaign.name}</p></div><span>{ranking.length.toLocaleString("pt-BR")} vendedores</span></header>
-  <div className="rank-sector-meta"><span>{campaign.startsAt.split("-").reverse().join("/")} a {campaign.endsAt.split("-").reverse().join("/")}</span><span>{campaign.metric==="money"?"Valor vendido":"Quantidade"}</span></div>
-  <label className="campaign-search rank-search"><Search size={17} aria-hidden="true"/><input aria-label={`Pesquisar vendedor em ${campaign.name} — ${title}`} placeholder="Pesquise pelo nome" value={search} onChange={event=>{setSearch(event.target.value);setPage(0);}}/></label>
-  <div className="rank-table-scroll" role="region" aria-label={`Classificação de ${campaign.name} — ${title}`} tabIndex={0}>
-   <table className="campaign-ranking-table rank-table"><thead><tr><th scope="col" aria-label="Posição">Pos.</th><th scope="col">Vendedor</th><th scope="col">{campaign.metric==="money"?"Vendas":"Qtd."}</th></tr></thead><tbody>{filtered.slice(current*20,current*20+20).map((row,index)=><tr key={`${current}-${index}`}><td><span className={`campaign-rank ${row.rank<=3?"top-rank":""}`}>{row.rank}º</span></td><th scope="row">{row.seller}</th><td>{formatCampaignValue(row.value,campaign.metric)}</td></tr>)}</tbody></table>
-   {!filtered.length&&<p className="campaign-empty-inline">{ranking.length?"Nenhum vendedor encontrado.":"Aguardando a planilha desta campanha."}</p>}
-  </div>
-  <footer className="rank-pagination"><span aria-live="polite">{filtered.length.toLocaleString("pt-BR")} resultados · {current+1}/{pages}</span><div><button type="button" className="button button-neutral" aria-label={`Página anterior de ${campaign.name} — ${title}`} disabled={!current} onClick={()=>setPage(current-1)}><ChevronLeft size={17}/></button><button type="button" className="button button-neutral" aria-label={`Próxima página de ${campaign.name} — ${title}`} disabled={current>=pages-1} onClick={()=>setPage(current+1)}><ChevronRight size={17}/></button></div></footer>
- </article>;
-}
+const money=(value:number|null)=>value===null?'—':value.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const percent=(value:number|null)=>value===null?'—':`${value.toLocaleString('pt-BR',{maximumFractionDigits:1})}%`;
+const band=(value:number|null)=>value===null?'unknown':value>=100?'green':value>=80?'yellow':value>=50?'orange':'red';
+const monthLabel=(month:string)=>new Intl.DateTimeFormat('pt-BR',{month:'long',year:'numeric',timeZone:'UTC'}).format(new Date(`${month}-01T12:00:00Z`));
 
-export function RankingsPage() {
- const [campaigns,setCampaigns]=useState<Campaign[]>([]),[error,setError]=useState(""),[loaded,setLoaded]=useState(false),[filter,setFilter]=useState("");
+export function RankingsPage(){
+ const today=businessDate();
+ const [month,setMonth]=useState(today.slice(0,7)),[days,setDays]=useState(Number(today.slice(8))),[search,setSearch]=useState('');
+ const [imports,setImports]=useState<ImportRecord[]|null>(null),[employees,setEmployees]=useState<Employee[]>([]),[goals,setGoals]=useState<MonthlyGoal[]>([]),[overrides,setOverrides]=useState<DailyGoal[]>([]),[error,setError]=useState('');
  useEffect(()=>{
-  let active=true,checking=false;
-  const refresh=()=>{if(!active)return;try{setCampaigns(loadCampaigns());setError("");}catch{setError("Não foi possível carregar os rankings. Atualize a página para tentar novamente.");}finally{setLoaded(true);}};
-  const sync=async()=>{if(!active||checking||document.hidden)return;checking=true;try{if(isCloud())await refreshCloud();refresh();}catch{if(active)setError("Não foi possível atualizar os rankings. Os últimos dados continuam exibidos.");}finally{checking=false;}};
-  queueMicrotask(()=>{refresh();void sync();});const unsubscribe=subscribeToCampaigns(refresh);const timer=setInterval(()=>void sync(),60000);
-  window.addEventListener("focus",sync);document.addEventListener("visibilitychange",sync);
-  return()=>{active=false;unsubscribe();clearInterval(timer);window.removeEventListener("focus",sync);document.removeEventListener("visibilitychange",sync);};
+  const read=()=>{try{setEmployees(loadEmployees());setGoals(loadDailySectorGoals());setOverrides(loadDailyGoals());}catch{setError('Não foi possível carregar as metas ou a equipe. Atualize a página.');}};
+  queueMicrotask(read);
+  const unsubs=[subscribeToImports(records=>{setImports(records);setError('');},()=>setError('Não foi possível carregar as vendas. Atualize a página.')),subscribeToEmployeeChanges(read),subscribeToGoals(read),subscribeToDailyGoals(read)];
+  return()=>unsubs.forEach(unsub=>unsub());
  },[]);
- const groups=groupActiveRankings(cloud.session.role==="employee"?sectorCampaigns(campaigns,cloud.data.employees[0]?.sector):campaigns),filtered=groups.filter(group=>!filter||group.key===filter);
- return <div className="rankings-page">
+ const months=[...new Set([today.slice(0,7),...monthKeys(imports??[]),...goals.map(goal=>goal.month)])].sort().reverse();
+ const maxDays=calendarDays(month),count=Math.max(1,Math.min(maxDays,days||1));
+ const result=useMemo(()=>integrationPerformance(imports??[],employees,goals,overrides,month,count),[imports,employees,goals,overrides,month,count]);
+ const filtered=result.rows.filter(row=>row.employee.name.toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
+ return <div className="integration-page">
+  <section className="panel integration-controls" aria-labelledby="integration-window-title">
+   <div><h2 id="integration-window-title">Desempenho por colaborador</h2><p>Vendas diárias comparadas com as metas individuais. O acumulado usa os dias 1 até o dia escolhido.</p></div>
+   <div className="integration-filters">
+    <label className="form-field"><span>Mês</span><select className="form-control" value={month} onChange={event=>{const next=event.target.value;setMonth(next);setDays(next===today.slice(0,7)?Number(today.slice(8)):calendarDays(next));}}>{months.map(value=><option key={value} value={value}>{monthLabel(value)}</option>)}</select></label>
+    <label className="form-field"><span>Quantidade de dias</span><input className="form-control" type="number" min="1" max={maxDays} inputMode="numeric" value={days} onChange={event=>setDays(Math.max(1,Math.min(maxDays,Number(event.target.value)||1)))}/></label>
+    <label className="form-field"><span>Colaborador</span><span className="integration-search"><Search size={17} aria-hidden="true"/><input className="form-control" type="search" placeholder="Buscar pelo nome" value={search} onChange={event=>setSearch(event.target.value)}/></span></label>
+   </div>
+   <p className="form-help" role="status">{imports===null?'Carregando vendas…':`${result.availableDays} de ${count} dias com coleta · Acumulado de 01 a ${String(count).padStart(2,'0')}/${month.slice(5)}/${month.slice(0,4)}`}</p>
+  </section>
+  <ul className="delivery-legend" aria-label="Faixas de atingimento"><li className="delivery-green">100% ou mais</li><li className="delivery-yellow">80% a menos de 100%</li><li className="delivery-orange">50% a menos de 80%</li><li className="delivery-red">Menos de 50%</li><li className="delivery-unknown">Sem dado ou meta</li></ul>
   {error&&<p className="team-notice error" role="alert">{error}</p>}
-  {groups.length>1&&<div className="rankings-toolbar"><label className="form-field"><span>Linha da campanha</span><select className="form-control" value={filter} onChange={event=>setFilter(event.target.value)}><option value="">Todas as linhas</option>{groups.map(group=><option key={group.key} value={group.key}>{group.name}</option>)}</select></label><span>{groups.reduce((sum,group)=>sum+group.campaigns.length,0)} campanhas vigentes</span></div>}
-  {filtered.map(group=><section key={group.key} className="panel rank-line-panel" aria-label={`Rankings ${group.name}`}><header className="rank-line-heading"><div className="rank-line-title"><span className="rank-line-icon"><Award size={21}/></span><div><h2>{group.name}</h2><p>Rankings das campanhas ativas por setor</p></div></div><span className="rank-live"><span/>Vigente</span></header><div className="rank-sector-grid">{group.campaigns.map(campaign=><RankingPanel key={campaign.id} campaign={campaign}/>)}</div></section>)}
-  {!loaded&&!error&&<p role="status">Carregando rankings…</p>}
-  {loaded&&!error&&!filtered.length&&<section className="panel campaign-empty"><Award size={30}/><h2>Nenhum ranking ativo</h2><p>As campanhas publicadas aparecem aqui durante o período de vigência.</p></section>}
+  {imports!==null&&!result.availableDays&&<p className="panel integration-empty">Nenhuma venda diária encontrada neste intervalo. As metas continuam disponíveis para consulta.</p>}
+  <section className="panel integration-results" aria-labelledby="integration-results-title"><h2 id="integration-results-title">Resultado da equipe</h2>
+   <div className="table-scroll integration-table-scroll" role="region" aria-label="Resultados individuais e metas" tabIndex={0}><table className="integration-table"><thead><tr><th scope="col">Colaborador</th><th scope="col">Meta acumulada</th><th scope="col">Vendido no período</th><th scope="col">Atingimento</th><th scope="col">No dia {String(count).padStart(2,'0')}</th></tr></thead><tbody>{filtered.map(row=><tr key={row.employee.id}><th scope="row"><strong>{row.employee.name}</strong><small>{row.employee.sector} · {row.actualDays} {row.actualDays===1?'dia com venda':'dias com venda'}</small></th><td>{money(row.total.target)}</td><td>{money(row.total.actual)}</td><td><span className={`integration-badge delivery-${band(row.total.percent)}`}>{percent(row.total.percent)}</span></td><td><strong>{money(row.day.actual)}</strong><small>Meta {money(row.day.target)} · <span className={`integration-badge delivery-${band(row.day.percent)}`}>{percent(row.day.percent)}</span></small></td></tr>)}</tbody></table></div>
+   {!filtered.length&&<p className="integration-empty">{employees.length?'Nenhum colaborador encontrado.':'Nenhum colaborador ativo com função de vendas.'}</p>}
+   <p className="form-help">Meta acumulada = meta diária individual × quantidade de dias. O valor vendido soma apenas a última coleta de cada dia. Dias sem coleta não são estimados.</p>
+  </section>
  </div>;
 }
+
