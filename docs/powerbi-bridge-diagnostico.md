@@ -99,7 +99,7 @@ sucesso local não comprova que a sessão funcionará em outro dispositivo/IP.
 ## Arquitetura existente inspecionada
 
 - Frontend Next.js, exportação estática; API em Cloudflare Pages Functions.
-- Persistência D1. Entrada da API: `functions/api/[[path]].ts`.
+- Persistência D1. Entrada da API: `scheduler/pages-api.ts`.
 - Existe `POST /api/imports`, protegido por sessão do sistema ou Cloudflare Access,
   perfil administrador/gerente, origem correspondente e JSON.
 - Não existe autenticação de integração por token nem a rota proposta
@@ -208,3 +208,4 @@ resultado de reutilização no GitHub Actions nem aprovação do próximo bloco.
 Não publicar o relatório para eliminar a autenticação. Não solicitar acesso a
 endpoints internos. Não desenvolver o extrator completo nem alterar o sistema
 destino enquanto o acesso e a exportação não forem comprovados.
+

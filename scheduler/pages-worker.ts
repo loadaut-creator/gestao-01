@@ -1,4 +1,4 @@
-import {onRequest as api} from '../functions/api/[[path]]';
+import {onRequest as api} from './pages-api';
 
 type PagesEnv = {ASSETS:{fetch(request:Request):Promise<Response>};CANONICAL_HOST?:string};
 
@@ -17,3 +17,4 @@ export default {
   return response;
  },
 };
+
