@@ -13,7 +13,7 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  const localRequire=id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):id.startsWith('@/')?load(id.slice(2)+'.ts'):require(id);
  vm.runInNewContext(source,{exports,require:localRequire,crypto:webcrypto,Request,Response,TextEncoder,TextDecoder,atob,console,URL,Error,fetch:async()=>Response.json({keys:[publicJwk]})});return exports;
 }
-const handler=load('scheduler/pages-api.ts').onRequest;
+const handler=load('functions/api/[[path]].ts').onRequest;
 const biNumbers=load('lib/bi/numbers.ts');
 const biModel=load('lib/bi/model.ts');
 const biPresentation=load('lib/bi/presentation.ts');

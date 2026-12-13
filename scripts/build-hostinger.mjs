@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 // Every implemented screen reads its data in the browser, so it can be hosted
@@ -13,15 +14,8 @@ const result = spawnSync(process.execPath, [
 });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
+// Pages compiles the root functions directory. Remove any advanced-mode
+// artifact left by an earlier local build so it cannot override those routes.
+rmSync(fileURLToPath(new URL("../out/_worker.js", import.meta.url)), { recursive: true, force: true });
+rmSync(fileURLToPath(new URL("../out/_routes.json", import.meta.url)), { force: true });
 
-// Bundle the API for Pages advanced mode with Vite. Wrangler's esbuild resolver
-// cannot traverse this Windows checkout path, while Vite handles it correctly.
-const apiBuild = spawnSync(process.execPath, [
-  fileURLToPath(new URL("./build-pages-worker.mjs", import.meta.url)),
-], {
-  cwd: fileURLToPath(new URL("../", import.meta.url)),
-  stdio: "inherit",
-  env: process.env,
-});
-if (apiBuild.error) throw apiBuild.error;
-process.exit(apiBuild.status ?? 1);

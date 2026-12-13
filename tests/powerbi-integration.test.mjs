@@ -13,7 +13,7 @@ function load(file){file=path.resolve(file);if(cache.has(file))return cache.get(
  const source=ts.transpileModule(fs.readFileSync(file,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;
  const localRequire=id=>id.startsWith('.')?load(path.resolve(path.dirname(file),id+'.ts')):id.startsWith('@/')?load(id.slice(2)+'.ts'):require(id);
  vm.runInNewContext(source,{exports,require:localRequire,crypto,Request,Response,TextEncoder,TextDecoder,atob,btoa,console,URL,Error,fetch,AbortSignal});return exports;}
-const handler=load('scheduler/pages-api.ts').onRequest;
+const handler=load('functions/api/[[path]].ts').onRequest;
 const TOKEN='synthetic_test_'+ 'x'.repeat(40);
 function fixture(){
  const db=new DatabaseSync(':memory:');for(const name of ['0001_cloud.sql','0003_powerbi_bridge.sql','0004_powerbi_monitor.sql','0006_goal_snapshots.sql','0007_campaign_sync.sql','0008_powerbi_credentials.sql','0009_powerbi_source.sql','0013_github_dispatch_token.sql','0015_remove_period_source.sql'])db.exec(fs.readFileSync('migrations/'+name,'utf8'));

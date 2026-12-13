@@ -99,7 +99,7 @@ sucesso local não comprova que a sessão funcionará em outro dispositivo/IP.
 ## Arquitetura existente inspecionada
 
 - Frontend Next.js, exportação estática; API em Cloudflare Pages Functions.
-- Persistência D1. Entrada da API: `scheduler/pages-api.ts`.
+- Persistência D1. Entrada da API: `functions/api/[[path]].ts`.
 - Existe `POST /api/imports`, protegido por sessão do sistema ou Cloudflare Access,
   perfil administrador/gerente, origem correspondente e JSON.
 - Não existe autenticação de integração por token nem a rota proposta
