@@ -1,0 +1,26 @@
+{
+  "name": "gestao-01",
+  "compatibility_date": "2026-12-11",
+  "pages_build_output_dir": "./out",
+  "vars": {
+    "ACCESS_AUD": "d22afe6ffd91b811f56ec6ca61c346c4d7a3d9676567100d679455057a2d7eb2",
+    "ACCESS_TEAM_DOMAIN": "proud-truth-038e.cloudflareaccess.com",
+    "ADMIN_EMAIL": "loadaut111@gmail.com",
+    "CANONICAL_HOST": "muralindiana.online",
+    "CLOUD_ENABLED": "1",
+    "NODE_VERSION": "22.16.0",
+    "POWERBI_BRIDGE_ENABLED": "1",
+    "POWERBI_CAMPAIGNS_ENABLED": "1",
+    "POWERBI_EXPECTED_ACCOUNT_LABEL": "Loja 308 - BOA VISTA",
+    "POWERBI_IMPORT_HOST": "muralindiana.online",
+    "STORE_ID": "visao-308",
+    "POWERBI_SCHEDULER_TOKEN_SHA256": "b47120b34199ebd80c26f13ea4d41b6f4245cf144eea8df4f2b338a0f3a8842e"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "gestao-001-prod",
+      "database_id": "55d6e273-6cb8-4477-9e66-b7e061db0ec3"
+    }
+  ]
+}
