@@ -14,8 +14,12 @@ const result = spawnSync(process.execPath, [
 });
 if (result.error) throw result.error;
 if (result.status !== 0) process.exit(result.status ?? 1);
-// Pages compiles the root functions directory. Remove any advanced-mode
-// artifact left by an earlier local build so it cannot override those routes.
+// Cloudflare Pages advanced mode requires a single _worker.js file in out.
 rmSync(fileURLToPath(new URL("../out/_worker.js", import.meta.url)), { recursive: true, force: true });
 rmSync(fileURLToPath(new URL("../out/_routes.json", import.meta.url)), { force: true });
-
+const worker = spawnSync(process.execPath, [fileURLToPath(new URL("./build-pages-worker.mjs", import.meta.url))], {
+  cwd: fileURLToPath(new URL("../", import.meta.url)),
+  stdio: "inherit",
+});
+if (worker.error) throw worker.error;
+if (worker.status !== 0) process.exit(worker.status ?? 1);
