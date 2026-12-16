@@ -734,3 +734,4 @@ test('mudança das colunas padrão durante coleta impede publicar o resultado an
   assert.deepEqual(saved.ranking,f.campaign.ranking);
  }finally{f.db.close();}
 });
+

@@ -8,3 +8,4 @@ export const onRequest:PagesFunction<CanonicalEnv> = async ({request,env,next})=
   if(url.pathname.startsWith("/api/"))response.headers.set("Cache-Control","no-store");
   return response;
 };
+

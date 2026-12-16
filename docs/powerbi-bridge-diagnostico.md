@@ -208,3 +208,4 @@ resultado de reutilização no GitHub Actions nem aprovação do próximo bloco.
 Não publicar o relatório para eliminar a autenticação. Não solicitar acesso a
 endpoints internos. Não desenvolver o extrator completo nem alterar o sistema
 destino enquanto o acesso e a exportação não forem comprovados.
+

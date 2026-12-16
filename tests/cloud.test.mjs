@@ -522,6 +522,18 @@ test('tabela diária usa última coleta exata, mantém ausência e não soma sna
  const ambiguous=p.dailyPerformance([duplicate],goals,employees,'2026-10-25').rows.find(r=>r.employee.id==='a');assert.equal(ambiguous.ambiguous,true);assert.equal(ambiguous.cells.sale.actual,null);
 });
 
+test('integração compara 10 metas diárias com as últimas 10 coletas sem duplicar parciais',()=>{
+ const {integrationPerformance}=load('lib/integration/performance.ts');
+ const employee=person('a','Ana','01');
+ const goals=[{month:'2026-10',sector:'Balcão',metric:'sale',target:150000,days:30}];
+ const imports=Array.from({length:10},(_,index)=>({...record,id:`new-${index}`,reference:`2026-10-${String(index+1).padStart(2,'0')}`,importedAt:`2026-10-${String(index+1).padStart(2,'0')}T18:00:00Z`,records:[{...record.records[0],sale:5500}]}));
+ const older={...imports[0],id:'older',importedAt:'2026-10-01T10:00:00Z',records:[{...record.records[0],sale:1000}]};
+ const result=integrationPerformance([...imports,older],[employee],goals,[],'2026-10',10);
+ assert.equal(result.availableDays,10);assert.equal(result.rows[0].total.target,50000);assert.equal(result.rows[0].total.actual,55000);assert.ok(Math.abs(result.rows[0].total.percent-110)<0.00001);
+ assert.equal(result.rows[0].day.actual,5500);assert.equal(result.rows[0].day.target,5000);
+ assert.equal(integrationPerformance([...imports,older],[employee],goals,[],'2026-10',9).rows[0].total.actual,49500);
+});
+
 test('consulta diária autenticada seleciona somente o snapshot mais recente e valida a data',async()=>{
  const insert=(id,time,sale)=>{const value={...record,id,reference:'2026-12-03',importedAt:time,totalSale:sale};const {records,...metadata}=value;db.prepare('INSERT INTO imports VALUES(?,?,?,?)').run('visao-308',id,id,JSON.stringify(metadata));db.prepare('INSERT INTO sales_rows VALUES(?,?,?,?)').run('visao-308',id,0,JSON.stringify({...records[0],sale}));};
  insert('daily-read-old','2026-12-03T10:00:00Z',100);insert('daily-read-new','2026-12-03T11:00:00Z',200);
@@ -898,3 +910,4 @@ test('API persiste o padrão da campanha e o devolve ao reabrir sem afetar outro
  const reopened=await(await request('state','GET',undefined,admin)).json();
  assert.deepEqual(reopened.data.campaigns.find(x=>x.id===c.id).rankingImport,config);
 });
+

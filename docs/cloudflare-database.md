@@ -23,7 +23,7 @@ Em **Workers & Pages → gestao-01 → Settings → Bindings → Add → D1 data
 - Produção: `gestao-001-prod`.
 - Preview: `gestao-001-test`.
 
-Não use `.openai/hosting.json` nem o binding do ambiente Vinext local para configurar o Pages publicado. A API desta versão está em `functions/api/[[path]].ts`, empacotada automaticamente em `out/_worker.js` pelo script de build (modo avançado do Pages). Mantenha o build `npm run build:hostinger` e saída `out`.
+Não use `.openai/hosting.json` nem o binding do ambiente Vinext local para configurar o Pages publicado. A API desta versão está em `functions/api/[[path]].ts` e é compilada pelo Pages como Functions. Mantenha o build `npm run build:hostinger` e saída `out`.
 
 ## 4. Configure o login
 
@@ -94,3 +94,4 @@ O log de auditoria guarda autor, operação, recurso e data; fica disponível pa
 - Backup exportado e restauração em teste conferidos.
 
 Referências: https://developers.cloudflare.com/d1/get-started/ e https://developers.cloudflare.com/pages/functions/bindings/ e https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/
+

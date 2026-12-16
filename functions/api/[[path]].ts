@@ -236,3 +236,4 @@ export const onRequest: PagesFunction<CloudEnv> = async ({request,env,params}) =
     return json({error:"Não foi possível concluir a operação. Seus dados não foram confirmados como salvos."},500);
   }
 };
+
