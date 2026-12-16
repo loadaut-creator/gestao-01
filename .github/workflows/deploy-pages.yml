@@ -32,6 +32,8 @@ jobs:
         run: test -f out/_worker.js
       - name: Publicar com Wrangler
         run: |
+          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '[:space:]')"
+          export CLOUDFLARE_API_TOKEN
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
             echo "Configure o secret CLOUDFLARE_API_TOKEN no repositório."
             exit 1
